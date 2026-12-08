@@ -102,10 +102,16 @@ for column, week in enumerate(weeks):
             cells.append(tile + '/>')
 
 drive = transform("translate", ";".join(f"{pitch*i} 0" for i in range(len(week_times))), week_times)
-width = grid_left + pitch * len(weeks) + 12
-svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} 143" role="img">'
+# Crop to the calendar edges. Empty dates and broken tiles retain a neutral slot.
+width = pitch * len(weeks)
+slots = [
+    f'<rect class="l0" x="{grid_left + pitch*column}" y="{20 + pitch*row}" '
+    'width="11" height="11" rx="2" fill="#e1e7ec"/>'
+    for column in range(len(weeks)) for row in range(7)
+]
+svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{grid_left - 2} 0 {width} 143" role="img">'
        '<title>Demolition robot advancing across the calendar and breaking contribution squares</title>'
        '<style>@media(prefers-color-scheme:dark){.l0{fill:#262e36}}</style>'
-       + ''.join(cells) + '<g>' + drive + robot + '</g></svg>')
+       + ''.join(slots) + ''.join(cells) + '<g>' + drive + robot + '</g></svg>')
 ElementTree.fromstring(svg)
 Path("assets/contribution-robot.svg").write_text(svg + "\n")
