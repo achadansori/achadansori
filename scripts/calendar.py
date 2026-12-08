@@ -68,22 +68,44 @@ frames.append((duration, 177, 46))
 angles = [pose(x,y) for _,x,y in frames]
 times = [t for t,_,_ in frames]
 robot = Path("scripts/robot.svg").read_text()
-for axis, (pivot, initial) in enumerate([("273 180",6), ("520 57",44)]):
-    marker = f'<g transform="rotate({initial} {pivot})">'
-    robot = robot.replace(marker, marker + transform("rotate", ";".join(
+for axis, (link, pivot, initial) in enumerate([("boom", "273 180", 6), ("stick", "520 57", 44)]):
+    marker = f'<g id="{link}" transform="rotate({initial} {pivot})">'
+    robot = robot.replace(marker, marker.replace(f"rotate({initial} ", f"rotate({angles[0][axis]:.5f} ") + transform("rotate", ";".join(
         f"{pair[axis]:.5f} {pivot}" for pair in angles), times))
 
-# The boom's hydraulic ram connects the stationary mount to the moving lug.
-for share, color, width in [(1,"#888",5),(.63,"#30343a",11),(.63,"#ddd",5)]:
-    paths = []
-    for shoulder, _ in angles:
-        angle = math.radians(shoulder)
-        lug = complex(197,-68)*complex(math.cos(angle),math.sin(angle))+complex(273,180)
-        end = complex(256,214) + share*(lug-complex(256,214))
-        paths.append(f"M256 214 L{end.real:.2f} {end.imag:.2f}")
-    ram = (f'<path d="{paths[0]}" stroke="{color}" stroke-width="{width}"><animate attributeName="d" '
-           f'values="{";".join(paths)}" keyTimes="{timeline(times)}" dur="{duration}s" repeatCount="indefinite"/></path>')
-    robot = robot.rstrip()[:-4] + ram + '</g>'
+def cylinder(name, base, lug, pivot, rotations, barrel_length):
+    # Work in the parent link's coordinates so upstream motion carries both pins.
+    # Sample the lug arc between poses to keep the rod on the rotating attachment.
+    points = []
+    stamps = []
+    def sample(t, degrees):
+        angle = math.radians(degrees)
+        end = pivot + (lug - pivot) * complex(math.cos(angle), math.sin(angle))
+        points.append(f"M{base.real:g} {base.imag:g} L{end.real:.3f} {end.imag:.3f}")
+        stamps.append(t)
+
+    sample(times[0], rotations[0])
+    for i in range(1, len(rotations)):
+        delta = rotations[i] - rotations[i-1]
+        steps = max(1, math.ceil(abs(delta) / 3))
+        for step in range(1, steps + 1):
+            fraction = step / steps
+            sample(times[i-1] + fraction*(times[i]-times[i-1]), rotations[i-1] + fraction*delta)
+    motion = (f'<animate attributeName="d" values="{";".join(points)}" keyTimes="{timeline(stamps)}" '
+              f'dur="{duration}s" repeatCount="indefinite"/>') if len(set(points)) > 1 else ""
+    # The barrel covers a fixed length of the rod and the exposed shaft slides.
+    return (f'<g stroke-linecap="round" fill="none"><g stroke="#8694a4" stroke-width="5"><path id="{name}-axis" '
+            f'd="{points[0]}">{motion}</path></g>'
+            f'<use href="#{name}-axis" stroke="#444b56" stroke-width="10" '
+            f'stroke-dasharray="{barrel_length} 1000"/>'
+            f'<circle cx="{base.real:g}" cy="{base.imag:g}" r="4" fill="#555e69"/></g>')
+
+for name, base, lug, pivot, rotations, length in [
+    ("boom", 253+218j, 472+110j, 273+180j, [a for a, _ in angles], 120),
+    ("elbow", 439+96j, 516+20j, 520+57j, [b for _, b in angles], 65),
+    ("wrist", 550+40j, 678+32j, 670+55j, [46]*len(times), 74),
+]:
+    robot = robot.replace(f"<!-- {name}-cylinder -->", cylinder(name, base, lug, pivot, rotations, length))
 
 cells = []
 for column, week in enumerate(weeks):
