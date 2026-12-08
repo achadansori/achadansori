@@ -20,7 +20,7 @@ data = subprocess.check_output(["gh", "api", "graphql", "-f", "query=" + query, 
 weeks = json.loads(data)["data"]["user"]["contributionsCollection"]["contributionCalendar"]["weeks"]
 levels = ["NONE", "FIRST_QUARTILE", "SECOND_QUARTILE", "THIRD_QUARTILE", "FOURTH_QUARTILE"]
 palette = ["#e1e7ec", "#9be9a8", "#40c463", "#30a14e", "#216e39"]
-# A week advances by one column while the arm works down its active days.
+# The chassis advances one column per week. Arm targets are chassis-relative.
 pitch = 15
 grid_left = 179
 week_times = [0.]
@@ -86,14 +86,12 @@ for share, color, width in [(1,"#888",5),(.63,"#30343a",11),(.63,"#ddd",5)]:
     robot = robot.rstrip()[:-4] + ram + '</g>'
 
 cells = []
-preview = []
 for column, week in enumerate(weeks):
     for day in week["contributionDays"]:
         row = day["weekday"]
         x, y = grid_left + pitch*column, 20 + pitch*row
         level = levels.index(day["contributionLevel"])
         tile = f'<rect class="l{level}" x="{x}" y="{y}" width="11" height="11" rx="2" fill="{palette[level]}"'
-        preview.append(tile + '/>')
         if (column,row) in impact_map:
             t = impact_map[column,row]
             cells.append(tile + '>' + opacity([0,t,duration], "1;0;0") + '</rect>')
@@ -103,14 +101,11 @@ for column, week in enumerate(weeks):
         else:
             cells.append(tile + '/>')
 
-belt = transform("translate",";".join(f"{-pitch*i} 0" for i in range(len(week_times))),week_times)
-# A second copy enters from the right so the belt loops without a gap.
-svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 795 143" role="img">'
-       '<title>Stationary demolition robot striking passing contribution squares</title>'
+drive = transform("translate", ";".join(f"{pitch*i} 0" for i in range(len(week_times))), week_times)
+width = grid_left + pitch * len(weeks) + 12
+svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} 143" role="img">'
+       '<title>Demolition robot advancing across the calendar and breaking contribution squares</title>'
        '<style>@media(prefers-color-scheme:dark){.l0{fill:#262e36}}</style>'
-       '<defs><clipPath id="lane"><rect x="161" width="634" height="143"/></clipPath></defs>'
-       '<g clip-path="url(#lane)"><g>' + belt + ''.join(cells) +
-       f'<g transform="translate({pitch*len(weeks)} 0)">' + ''.join(preview) +
-       '</g></g></g>' + robot + '</svg>')
+       + ''.join(cells) + '<g>' + drive + robot + '</g></svg>')
 ElementTree.fromstring(svg)
 Path("assets/contribution-robot.svg").write_text(svg + "\n")
