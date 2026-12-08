@@ -1,0 +1,24 @@
+name: Update contribution robot
+on:
+  schedule:
+    - cron: "0 */12 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/calendar.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Save updated calendar
+        run: |
+          git add assets/contribution-robot.svg
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Refresh contribution robot'
+            git push
+          fi

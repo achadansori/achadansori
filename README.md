@@ -106,24 +106,10 @@ I work across hardware and software, turning prototypes into systems that hold u
 
 ---
 
-### 🐍 Contribution Activity
+### Contribution Activity
 
 <p align="center">
-  <picture>
-    <source
-      media="(prefers-color-scheme: dark)"
-      srcset="https://raw.githubusercontent.com/achadansori/achadansori/output/github-snake-dark.svg"
-    />
-    <source
-      media="(prefers-color-scheme: light)"
-      srcset="https://raw.githubusercontent.com/achadansori/achadansori/output/github-snake.svg"
-    />
-    <img
-      width="100%"
-      alt="GitHub Contribution Snake"
-      src="https://raw.githubusercontent.com/achadansori/achadansori/output/github-snake.svg"
-    />
-  </picture>
+  <img width="100%" alt="Demolition robot breaking contribution squares" src="./assets/contribution-robot.svg" />
 </p>
 
 <p align="center">
