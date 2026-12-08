@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="165" viewBox="0 0 340 165" role="img">
+<title>GitHub Stats</title>
+<rect width="340" height="165" rx="12" fill="#1a1b27"/>
+<g font-family="system-ui, sans-serif" fill="#c0caf5" font-size="13">
+<text x="20" y="31" font-size="19" font-weight="700" fill="#7aa2f7">GitHub Stats</text>
+<text x="20" y="63">Public repositories</text><text x="320" y="63" text-anchor="end" font-weight="700">2</text>
+<text x="20" y="89">Stars earned</text><text x="320" y="89" text-anchor="end" font-weight="700">0</text>
+<text x="20" y="115">Repository forks</text><text x="320" y="115" text-anchor="end" font-weight="700">0</text>
+<text x="20" y="141">Followers</text><text x="320" y="141" text-anchor="end" font-weight="700">12</text>
+</g></svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="165" viewBox="0 0 340 165" role="img">
+<title>Top Languages</title>
+<rect width="340" height="165" rx="12" fill="#1a1b27"/>
+<g font-family="system-ui, sans-serif" fill="#c0caf5" font-size="13">
+<text x="20" y="31" font-size="19" font-weight="700" fill="#7aa2f7">Top Languages</text>
+<text x="20" y="58">JavaScript</text><rect x="155" y="50" width="100" height="6" rx="3" fill="#30354d"/><rect x="155" y="50" width="84.75" height="6" rx="3" fill="#7aa2f7"/><text x="320" y="58" text-anchor="end">84.7%</text>
+<text x="20" y="80">Python</text><rect x="155" y="72" width="100" height="6" rx="3" fill="#30354d"/><rect x="155" y="72" width="13.99" height="6" rx="3" fill="#9ece6a"/><text x="320" y="80" text-anchor="end">14.0%</text>
+<text x="20" y="102">HTML</text><rect x="155" y="94" width="100" height="6" rx="3" fill="#30354d"/><rect x="155" y="94" width="1.27" height="6" rx="3" fill="#bb9af7"/><text x="320" y="102" text-anchor="end">1.3%</text>
+</g></svg>
