@@ -102,14 +102,16 @@ for column, week in enumerate(weeks):
             cells.append(tile + '/>')
 
 drive = transform("translate", ";".join(f"{pitch*i} 0" for i in range(len(week_times))), week_times)
-# Crop to the calendar edges. Empty dates and broken tiles retain a neutral slot.
-width = pitch * len(weeks)
+# Extend the grid behind the starting chassis at the same spacing as the calendar.
+approach_columns = math.ceil(grid_left / pitch)
+view_left = grid_left - approach_columns * pitch - 2
+width = (approach_columns + len(weeks)) * pitch
 slots = [
     f'<rect class="l0" x="{grid_left + pitch*column}" y="{20 + pitch*row}" '
     'width="11" height="11" rx="2" fill="#e1e7ec"/>'
-    for column in range(len(weeks)) for row in range(7)
+    for column in range(-approach_columns, 0) for row in range(7)
 ]
-svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{grid_left - 2} 0 {width} 143" role="img">'
+svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{view_left} -50 {width} 193" role="img">'
        '<title>Demolition robot advancing across the calendar and breaking contribution squares</title>'
        '<style>@media(prefers-color-scheme:dark){.l0{fill:#262e36}}</style>'
        + ''.join(slots) + ''.join(cells) + '<g>' + drive + robot + '</g></svg>')
