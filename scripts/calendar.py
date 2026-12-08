@@ -1,5 +1,6 @@
 """Build a self-contained README animation from the owner's contribution calendar."""
 import json
+import math
 import os
 import subprocess
 from pathlib import Path
@@ -19,42 +20,97 @@ data = subprocess.check_output(["gh", "api", "graphql", "-f", "query=" + query, 
 weeks = json.loads(data)["data"]["user"]["contributionsCollection"]["contributionCalendar"]["weeks"]
 levels = ["NONE", "FIRST_QUARTILE", "SECOND_QUARTILE", "THIRD_QUARTILE", "FOURTH_QUARTILE"]
 palette = ["#e1e7ec", "#9be9a8", "#40c463", "#30a14e", "#216e39"]
-cells = []
-targets = []
+# A week advances by one column while the arm works down its active days.
+pitch = 15
+grid_left = 179
+week_times = [0.]
+hits = []
 for column, week in enumerate(weeks):
-    days = sorted(week["contributionDays"], key=lambda day: day["weekday"], reverse=bool(column % 2))
-    for day in days:
-        x, y = 76 + column * 14, 42 + day["weekday"] * 14
-        level = levels.index(day["contributionLevel"])
-        cells.append(f'<rect class="l{level}" x="{x}" y="{y}" width="11" height="11" rx="2" fill="{palette[level]}"/>')
-        if level:
-            targets.append((len(cells) - 1, x + 5, y + 3))
+    active = sorted(d["weekday"] for d in week["contributionDays"] if d["contributionLevel"] != "NONE")
+    span = max(.85, len(active) * .52 + .24)
+    for i, row in enumerate(active):
+        fraction = (i + .7) / (len(active) + .4)
+        hits.append((column, row, week_times[-1] + span * fraction,
+                     grid_left + 5.5 - pitch * fraction, 23 + pitch * row))
+    week_times.append(week_times[-1] + span)
+duration = week_times[-1]
 
-duration = 2 + .6 * len(targets)
-def animation(attribute, values, times, discrete=False):
-    mode = 'discrete' if discrete else 'linear'
-    return (f'<animate attributeName="{attribute}" values="{values}" keyTimes="{times}" '
-            f'calcMode="{mode}" dur="{duration:.2f}s" repeatCount="indefinite"/>')
+def timeline(times):
+    return ";".join(f"{t/duration:.7f}" for t in times)
 
-positions = [(0, 74, 47)]
-chips = []
-for index, (cell, x, y) in enumerate(targets):
-    impact = 1 + index * .6
-    positions.extend([(impact - .15, x, y - 6), (impact, x, y), (impact + .12, x, y - 4)])
-    timing = f'0;{impact/duration:.6f};{(impact+.22)/duration:.6f};1'
-    cells[cell] = cells[cell][:-2] + '>' + animation("opacity", "1;0;0;0", timing, True) + '</rect>'
-    chips.append(f'<g transform="translate({x} {y})" opacity="0" fill="#42ba72">' +
-                 animation("opacity", "0;1;0;0", timing, True) +
-                 '<path d="M-6 -2l-4 -3 2 5z M1 -6l2 -4 1 5z M5 0l5 -2 -3 4z"/></g>')
+def transform(kind, values, times):
+    return (f'<animateTransform attributeName="transform" type="{kind}" values="{values}" '
+            f'keyTimes="{timeline(times)}" dur="{duration}s" repeatCount="indefinite"/>')
 
-positions.append((duration, positions[-1][1], positions[-1][2]))
-motion = '<animateTransform attributeName="transform" type="translate" values="' + ';'.join(
-    f'{x} {y}' for _, x, y in positions) + '" keyTimes="' + ';'.join(
-    f'{t/duration:.6f}' for t, _, _ in positions) + f'" dur="{duration:.2f}s" repeatCount="indefinite"/>'
+def opacity(times, values):
+    return (f'<animate attributeName="opacity" values="{values}" keyTimes="{timeline(times)}" '
+            f'calcMode="discrete" dur="{duration}s" repeatCount="indefinite"/>')
+
+# Solve shoulder and elbow angles for the tip of the folded breaker.
+def pose(x, y):
+    dx, dy = (x-4)/.30-273, (y-7)/.30-180
+    a = complex(247, -123)
+    # Tip relative to elbow before the shoulder and elbow rotations.
+    wrist = complex(190, -35) * complex(math.cos(math.radians(46)), math.sin(math.radians(46)))
+    b = complex(150, -2) + wrist
+    cosine = (dx*dx + dy*dy - abs(a)**2 - abs(b)**2)/(2*abs(a)*abs(b))
+    bend = math.acos(cosine)
+    shoulder = math.atan2(dy, dx) - math.atan2(abs(b)*math.sin(bend), abs(a)+abs(b)*cosine)
+    return (math.degrees(shoulder-math.atan2(a.imag,a.real)),
+            math.degrees(bend+math.atan2(a.imag,a.real)-math.atan2(b.imag,b.real)))
+
+frames = [(0., 177, 46)]
+impact_map = {}
+for column, row, t, x, y in hits:
+    frames.extend([(t-.15, x+2, y-7), (t, x, y), (t+.12, x-1, y-5)])
+    impact_map[column,row] = t
+frames.append((duration, 177, 46))
+angles = [pose(x,y) for _,x,y in frames]
+times = [t for t,_,_ in frames]
 robot = Path("scripts/robot.svg").read_text()
-svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {90+14*len(weeks)} 146" role="img">'
-       '<title>Demolition robot breaking GitHub contribution squares</title>'
-       '<style>@media(prefers-color-scheme:dark){.l0{fill:#262e36}}</style>' +
-       ''.join(cells + chips) + '<g>' + motion + robot + '</g></svg>')
+for axis, (pivot, initial) in enumerate([("273 180",6), ("520 57",44)]):
+    marker = f'<g transform="rotate({initial} {pivot})">'
+    robot = robot.replace(marker, marker + transform("rotate", ";".join(
+        f"{pair[axis]:.5f} {pivot}" for pair in angles), times))
+
+# The boom's hydraulic ram connects the stationary mount to the moving lug.
+for share, color, width in [(1,"#888",5),(.63,"#30343a",11),(.63,"#ddd",5)]:
+    paths = []
+    for shoulder, _ in angles:
+        angle = math.radians(shoulder)
+        lug = complex(197,-68)*complex(math.cos(angle),math.sin(angle))+complex(273,180)
+        end = complex(256,214) + share*(lug-complex(256,214))
+        paths.append(f"M256 214 L{end.real:.2f} {end.imag:.2f}")
+    ram = (f'<path d="{paths[0]}" stroke="{color}" stroke-width="{width}"><animate attributeName="d" '
+           f'values="{";".join(paths)}" keyTimes="{timeline(times)}" dur="{duration}s" repeatCount="indefinite"/></path>')
+    robot = robot.rstrip()[:-4] + ram + '</g>'
+
+cells = []
+preview = []
+for column, week in enumerate(weeks):
+    for day in week["contributionDays"]:
+        row = day["weekday"]
+        x, y = grid_left + pitch*column, 20 + pitch*row
+        level = levels.index(day["contributionLevel"])
+        tile = f'<rect class="l{level}" x="{x}" y="{y}" width="11" height="11" rx="2" fill="{palette[level]}"'
+        preview.append(tile + '/>')
+        if (column,row) in impact_map:
+            t = impact_map[column,row]
+            cells.append(tile + '>' + opacity([0,t,duration], "1;0;0") + '</rect>')
+            cells.append(f'<g transform="translate({x+5} {y+3})" opacity="0" fill="{palette[level]}">' +
+                         opacity([0,t,t+.12,duration], "0;1;0;0") +
+                         '<path d="M-5 -2l-4 -3 2 5z M1 -5l2 -4 1 5z M5 0l5 -2 -3 4z"/></g>')
+        else:
+            cells.append(tile + '/>')
+
+belt = transform("translate",";".join(f"{-pitch*i} 0" for i in range(len(week_times))),week_times)
+# A second copy enters from the right so the belt loops without a gap.
+svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 795 143" role="img">'
+       '<title>Stationary demolition robot striking passing contribution squares</title>'
+       '<style>@media(prefers-color-scheme:dark){.l0{fill:#262e36}}</style>'
+       '<defs><clipPath id="lane"><rect x="161" width="634" height="143"/></clipPath></defs>'
+       '<g clip-path="url(#lane)"><g>' + belt + ''.join(cells) +
+       f'<g transform="translate({pitch*len(weeks)} 0)">' + ''.join(preview) +
+       '</g></g></g>' + robot + '</svg>')
 ElementTree.fromstring(svg)
 Path("assets/contribution-robot.svg").write_text(svg + "\n")
